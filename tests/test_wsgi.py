@@ -141,6 +141,32 @@ def test_limited_stream_json_load():
     assert data == {"hello": "test"}
 
 
+def test_terminated_stream_disconnection():
+    # A terminated stream is not wrapped in _LimitedStream, but a read error
+    # must still be reported as a client disconnect rather than an OSError.
+    class DisconnectedInput(io.RawIOBase):
+        def readable(self) -> bool:
+            return True
+
+        def readinto(self, b: bytearray) -> int | None:  # type: ignore[override]
+            raise ConnectionResetError("client disconnected")
+
+    request = Request(
+        {"wsgi.input": DisconnectedInput(), "wsgi.input_terminated": True}
+    )
+
+    with pytest.raises(ClientDisconnected):
+        request.stream.read()
+
+
+def test_terminated_stream_read():
+    # A terminated stream with no max_content_length is read directly.
+    request = Request(
+        {"wsgi.input": io.BytesIO(b"hello"), "wsgi.input_terminated": True}
+    )
+    assert request.stream.read() == b"hello"
+
+
 def test_limited_stream_disconnection():
     # disconnect because stream returns zero bytes
     stream = wsgi._LimitedStream(io.BytesIO(), 255)

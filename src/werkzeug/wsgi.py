@@ -431,6 +431,38 @@ class _RangeWrapper:
             self.iterable.close()
 
 
+class _DisconnectStream(io.RawIOBase):
+    """Wrap a stream so that an I/O error during a read raises
+    :exc:`.ClientDisconnected` instead of letting the raw ``OSError`` escape.
+
+    This is used for streams that the WSGI server terminates, which are not
+    wrapped in :class:`_LimitedStream` and would otherwise surface a connection
+    error to the application as an internal error rather than a client
+    disconnect.
+
+    .. versionadded:: 3.2
+    """
+
+    def __init__(self, stream: t.IO[bytes]) -> None:
+        self._stream = stream
+
+    def readable(self) -> bool:
+        return True
+
+    def readinto(self, b: bytearray) -> int | None:  # type: ignore[override]
+        readinto = getattr(self._stream, "readinto", None)
+
+        try:
+            if readinto is not None:
+                return readinto(b)  # type: ignore[no-any-return]
+
+            data = self._stream.read(len(b))
+            b[: len(data)] = data
+            return len(data)
+        except (OSError, ValueError) as e:
+            raise ClientDisconnected() from e
+
+
 class _LimitedStream(io.RawIOBase):
     """Wrap a stream so that it doesn't read more than a given limit. This is
     used to limit ``wsgi.input`` to the ``Content-Length`` header value or

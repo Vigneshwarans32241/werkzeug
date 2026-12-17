@@ -22,6 +22,7 @@ from ..formparser import _FormDataParser
 from ..formparser import _make_stream_factory
 from ..sansio.request import Request as _SansIORequest
 from ..utils import cached_property
+from ..wsgi import _DisconnectStream
 from ..wsgi import _FileWrapper
 from ..wsgi import _get_server
 from ..wsgi import _LimitedStream
@@ -565,7 +566,7 @@ class Request(_SansIORequest):
                 # except for chunked encoding.
                 return _LimitedStream(stream, self.max_content_length, is_max=True)  # type: ignore[return-value]
 
-            return stream
+            return _DisconnectStream(stream)  # type: ignore[return-value]
 
         # No limit given, stream can't be read safely, return empty.
         if self.content_length is None:

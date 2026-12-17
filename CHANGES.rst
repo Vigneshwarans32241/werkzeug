@@ -38,6 +38,11 @@ Version 3.2.0
     considered false. ``units`` is always a string. Constructor arguments
     have defaults. The ``set`` and ``unset`` methods are deprecated in favor of
     setting or deleting ``response.content_range``.
+-   A request whose input stream is terminated by the WSGI server
+    (``environ["wsgi.input_terminated"]``) and that has no
+    ``max_content_length`` raises ``ClientDisconnected`` instead of letting the
+    underlying ``OSError`` escape when the client disconnects mid-read.
+    :issue:`3358`
 -   ``Range.range_for_length`` and ``to_content_range_header`` are deprecated.
     Use ``make_content_range`` instead.
 -   All ``Response`` header properties behave consistently and document their
